@@ -1,3 +1,4 @@
 streamlit
 pyyaml
 pytest
+kubernetes-validate
