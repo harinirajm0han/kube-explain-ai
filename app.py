@@ -2,7 +2,9 @@
 import streamlit as st
 import yaml
 
-# Application configuration
+from validator import validate_kubernetes_yaml
+
+# Page configuration
 st.set_page_config(
     page_title="KubeExplain AI",
     page_icon="☸️",
@@ -28,71 +30,12 @@ st.header("Kubernetes YAML Analyzer")
 
 yaml_input = st.text_area(
     "Paste your Kubernetes YAML configuration",
-    height=300,
+    height=350,
     placeholder="Paste your YAML here..."
 )
 
-# Analysis function
-def analyze_yaml(content):
-
-    issues = []
-
-    try:
-        documents = list(yaml.safe_load_all(content))
-
-    except yaml.YAMLError as error:
-        return [f"Invalid YAML syntax: {error}"]
-
-    for doc in documents:
-
-        if doc is None:
-            continue
-
-        if not isinstance(doc, dict):
-            issues.append("Each YAML document must contain a resource object.")
-            continue
-
-        kind = doc.get("kind")
-        metadata = doc.get("metadata", {})
-        spec = doc.get("spec", {})
-
-        if not kind:
-            issues.append("Missing resource kind.")
-
-        if not isinstance(metadata, dict):
-            issues.append("Metadata must be a YAML object.")
-            continue
-
-        if not metadata.get("name"):
-            issues.append("Missing resource name.")
-
-        if kind == "Deployment":
-
-            if not isinstance(spec, dict):
-                issues.append("Deployment spec must be an object.")
-                continue
-
-            containers = (
-                spec.get("template", {})
-                .get("spec", {})
-                .get("containers", [])
-            )
-
-            if not containers:
-                issues.append("No containers defined in Deployment.")
-
-            for container in containers:
-
-                if not container.get("image"):
-                    issues.append(
-                        "Container is missing its Docker image."
-                    )
-
-    return issues
-
-
-# Analyze button
-if st.button("Analyze YAML", type="primary"):
+# Analyze configuration
+if st.button("Analyze Configuration", type="primary"):
 
     if not yaml_input.strip():
 
@@ -100,28 +43,69 @@ if st.button("Analyze YAML", type="primary"):
 
     else:
 
-        issues = analyze_yaml(yaml_input)
+        try:
+            documents = list(yaml.safe_load_all(yaml_input))
 
-        st.divider()
-        st.header("Analysis Report")
+            findings = validate_kubernetes_yaml(documents)
 
-        if issues:
+            st.divider()
+            st.header("Validation Report")
 
-            st.error(f"{len(issues)} issue(s) found.")
+            # Categorize findings
+            errors = [
+                item for item in findings
+                if item["severity"] == "ERROR"
+            ]
 
-            for issue in issues:
-                st.write("🔴", issue)
+            warnings = [
+                item for item in findings
+                if item["severity"] == "WARNING"
+            ]
 
-        else:
+            info = [
+                item for item in findings
+                if item["severity"] == "INFO"
+            ]
 
-            st.success(
-                "No issues detected by our current basic checks!"
-            )
+            # Display summary
+            col1, col2, col3 = st.columns(3)
 
-            st.info(
-                "This is an initial validation, not a guarantee "
-                "that the configuration will work in a cluster."
-            )
+            col1.metric("Errors", len(errors))
+            col2.metric("Warnings", len(warnings))
+            col3.metric("Information", len(info))
+
+            if not findings:
+
+                st.success(
+                    "No issues detected by our current checks!"
+                )
+
+            # Display detailed findings
+            for item in findings:
+
+                severity = item["severity"]
+
+                if severity == "ERROR":
+                    st.error("🔴 " + item["message"])
+
+                elif severity == "WARNING":
+                    st.warning("🟡 " + item["message"])
+
+                else:
+                    st.info("🔵 " + item["message"])
+
+                st.caption(
+                    "Suggested action: "
+                    + item["suggestion"]
+                )
+
+        except yaml.YAMLError as error:
+
+            st.error(f"Invalid YAML syntax: {error}")
+
+        except Exception as error:
+
+            st.error(f"Unexpected error: {error}")
 
 st.divider()
 
