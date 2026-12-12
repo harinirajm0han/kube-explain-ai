@@ -37,6 +37,15 @@ def explain_findings(findings):
     Generate AI-powered explanations for Kubernetes findings.
     """
 
+    # Step 1: Validate input type
+    if not isinstance(findings, list):
+        raise ValueError("Findings must be provided as a list.")
+
+    # Step 2: Handle empty findings without requiring an API key
+    if not findings:
+        return "No validation issues were found to explain."
+
+    # Step 3: Check API key only when an AI request is needed
     api_key = os.getenv("GEMINI_API_KEY")
 
     if not api_key:
@@ -44,12 +53,7 @@ def explain_findings(findings):
             "GEMINI_API_KEY environment variable is not configured."
         )
 
-    if not isinstance(findings, list):
-        raise ValueError("Findings must be provided as a list.")
-
-    if not findings:
-        return "No validation issues were found to explain."
-
+    # Step 4: Convert findings into JSON
     findings_json = json.dumps(
         findings,
         indent=2,
@@ -65,6 +69,7 @@ Validation findings:
 Provide a clear explanation and practical recommendations.
 """
 
+    # Step 5: Generate AI explanation
     try:
         with genai.Client(api_key=api_key) as client:
 
