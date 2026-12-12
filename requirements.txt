@@ -2,3 +2,4 @@ streamlit
 pyyaml
 pytest
 kubernetes-validate
+google-genai
