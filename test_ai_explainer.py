@@ -27,7 +27,8 @@ def test_findings_must_be_a_list():
 
 
 @patch("ai_explainer.genai.Client")
-def test_gemini_generates_explanation(mock_client):
+def test_gemini_generates_explanation(mock_client, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-api-key")
     mock_response = MagicMock()
     mock_response.text = "The replica count must be an integer."
 
