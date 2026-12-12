@@ -36,10 +36,10 @@ def validate_kubernetes_yaml(documents):
         metadata = doc.get("metadata", {})
         spec = doc.get("spec", {})
 
-        if not kind:
+        if not isinstance(kind, str) or not kind.strip():
             report(
                 "ERROR",
-                "Missing resource kind.",
+                "Missing or invalid resource kind.",
                 "Add a kind such as Deployment or Service."
             )
             continue
@@ -52,11 +52,11 @@ def validate_kubernetes_yaml(documents):
             )
             continue
 
-        if not metadata.get("name"):
+        if not isinstance(metadata.get("name"), str) or not metadata.get("name", "").strip():
             report(
                 "ERROR",
-                "Resource name is missing.",
-                "Add metadata.name."
+                "Resource name is missing or invalid.",
+                "Add a non-empty string as metadata.name."
             )
 
         if kind not in ["Deployment", "Service"]:
@@ -132,6 +132,11 @@ def validate_kubernetes_yaml(documents):
             pod_spec = template.get("spec", {})
 
             if not isinstance(pod_metadata, dict):
+                report(
+                    "ERROR",
+                    "Deployment Pod metadata is invalid.",
+                    "Define spec.template.metadata as an object."
+                )
                 pod_metadata = {}
 
             if not isinstance(pod_spec, dict):
@@ -145,6 +150,11 @@ def validate_kubernetes_yaml(documents):
             pod_labels = pod_metadata.get("labels", {})
 
             if not isinstance(pod_labels, dict):
+                report(
+                    "ERROR",
+                    "Deployment Pod labels are invalid.",
+                    "Define template.metadata.labels as an object."
+                )
                 pod_labels = {}
 
             if match_labels and not all(
@@ -179,16 +189,25 @@ def validate_kubernetes_yaml(documents):
 
                 name = container.get("name", "unnamed")
 
-                if not container.get("image"):
+                # Container image validation
+                image = container.get("image")
+
+                if not isinstance(image, str) or not image.strip():
                     report(
-                        "ERROR",
-                        f"Container '{name}' is missing an image.",
-                        "Specify a container image, such as nginx:1.27."
+                    "ERROR",
+                    f"Container '{name}' is missing an image or has an invalid image value.",
+                    "Specify a non-empty container image string, such as nginx:1.27."
                     )
 
+                # Resource validation
                 resources = container.get("resources", {})
 
                 if not isinstance(resources, dict):
+                    report(
+                        "ERROR",
+                        f"Container '{name}' has invalid resources configuration.",
+                        "Define resources as an object containing requests and limits."
+                    )
                     resources = {}
 
                 if not resources.get("requests"):
@@ -224,7 +243,14 @@ def validate_kubernetes_yaml(documents):
 
             selector = spec.get("selector", {})
 
-            if not isinstance(selector, dict) or not selector:
+            if not isinstance(selector, dict):
+                report(
+                    "ERROR",
+                    "Invalid Service selector.",
+                    "Define spec.selector as a YAML object."
+                )
+
+            elif not selector:
                 report(
                     "WARNING",
                     "Service selector is missing or empty.",
@@ -236,7 +262,7 @@ def validate_kubernetes_yaml(documents):
             if not isinstance(ports, list) or not ports:
                 report(
                     "ERROR",
-                    "Service ports are missing.",
+                    "Service ports are missing or invalid.",
                     "Define at least one port under spec.ports."
                 )
                 continue
@@ -251,6 +277,7 @@ def validate_kubernetes_yaml(documents):
                     )
                     continue
 
+                # Service port validation
                 port = port_config.get("port")
 
                 if (
@@ -262,6 +289,19 @@ def validate_kubernetes_yaml(documents):
                         "ERROR",
                         "Service has an invalid port.",
                         "Use an integer between 1 and 65535."
+                    )
+
+                # Service protocol validation
+                protocol = port_config.get("protocol", "TCP")
+
+                if (
+                    not isinstance(protocol, str)
+                    or protocol not in ["TCP", "UDP", "SCTP"]
+                ):
+                    report(
+                        "ERROR",
+                        "Service has an invalid protocol.",
+                        "Use TCP, UDP, or SCTP as the Service port protocol."
                     )
 
     return findings
